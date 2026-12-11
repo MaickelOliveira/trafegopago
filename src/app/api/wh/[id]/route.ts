@@ -6,7 +6,7 @@ import { getWebhookById, incrementWebhookCount } from "@/lib/webhooks";
 import { getFunnelById } from "@/lib/funnels";
 import { captureFormLead } from "@/lib/lead-notifications";
 import { getLeadByPhone, leadMatchExtras, recordMetaCapiResult } from "@/lib/leads";
-import { getClientById } from "@/lib/clients";
+import { metaDestination } from "@/lib/funnel-pixels";
 import { sendCapiEvent } from "@/lib/meta-capi";
 import { runAutomationsForEvent } from "@/lib/crm-automations";
 
@@ -167,14 +167,12 @@ export async function POST(
   // dados dele (nem hasheados) para a Meta.
   const measurementDenied = payload.consentimento_medicao === "negado";
   if (isNewLead && !entryColHasMetaEvent && !measurementDenied) {
-    const client = (await getClientById(wh.clientId));
-    if (client?.pixelId) {
+    const destination = await metaDestination(wh.clientId, wh.funnelId);
+    if (destination) {
       // Aguarda o envio (no máximo ~10 s) para que um reinício do processo logo após a
       // resposta não corte o evento; o resultado fica registrado no lead (meta_capi).
       await sendCapiEvent({
-        pixelId: client.pixelId,
-        capiToken: client.capiToken,
-        testEventCode: client.capiTestEventCode || undefined,
+        ...destination,
         eventName: "Lead",
         phone: lead.phone,
         email: lead.email ?? undefined,

@@ -8,6 +8,7 @@ import { getAllConversationsByClientId } from "./conversations";
 import { getFunnelById } from "./funnels";
 import { getClientById } from "./clients";
 import { sendCapiEvent } from "./meta-capi";
+import { metaDestination } from "./funnel-pixels";
 import { parseCityState } from "./meta-location";
 
 export type LeadStatus = "novo" | "contato" | "proposta" | "ganho" | "perdido";
@@ -201,13 +202,12 @@ export function leadMatchExtras(lead: Lead): { city?: string; state?: string; ex
  * O resultado fica no lead (meta_capi).
  */
 export async function sendStageMetaEvent(lead: Lead, eventName: string): Promise<void> {
-  const client = await getClientById(lead.clientId);
-  if (!client?.pixelId || lead.metaConsentDenied) return;
+  if (lead.metaConsentDenied) return;
+  const destination = await metaDestination(lead.clientId, lead.funnelId);
+  if (!destination) return;
   const isPurchase = eventName === "Purchase";
   const result = await sendCapiEvent({
-    pixelId: client.pixelId,
-    capiToken: client.capiToken,
-    testEventCode: client.capiTestEventCode || undefined,
+    ...destination,
     eventName,
     phone: lead.phone,
     email: lead.email ?? undefined,

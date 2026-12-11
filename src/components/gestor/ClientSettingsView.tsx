@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, BarChart3, Bot, Check, ChevronDown, CircleHelp, KeyRound, Loader2, MessageSquare, Plus, Save, Settings2, ShieldCheck, Target, Trash2, UserRound } from "lucide-react";
 import { AVAILABLE_SYSTEMS } from "@/lib/systems";
 import { GoogleConversionsSettings } from "./GoogleConversionsSettings";
+import { FunnelPixelSettings } from "./FunnelPixelSettings";
 
 export type SettingsClient = { id: string; name: string; email: string; color: string; cplTarget: number; funnelType: "leads" | "sales" | "traffic"; trackingFunnelId?: string; adAccounts: { id: string; name: string; platform: "meta" | "google" }[]; enabledSystems?: string[]; pixelId?: string; googleAdsId?: string; googleConvLabel?: string; metaPageId?: string; capiTestEventCode?: string; hasCapiToken?: boolean };
 const colors = ["#304a40", "#397ea4", "#cb8d42", "#5271b8", "#a4667a", "#727b4b"];
@@ -52,6 +53,7 @@ export function ClientSettingsView({ client, funnels = [], agencyCapiAvailable =
         {field("Chave exclusiva deste cliente (opcional)", "capiToken", "password", client?.hasCapiToken ? "Uma chave está salva. Deixe vazio para mantê-la; preencha para substituí-la." : agencyCapiAvailable ? "A plataforma usa a chave da agência. Preencha somente se este cliente precisar de uma chave própria." : "Informe uma chave com permissão para enviar eventos a este pixel.")}
         <details className="nexo-advanced"><summary>Teste de eventos <ChevronDown size={15} /></summary>{field("Código de teste da Meta", "capiTestEventCode", "text", "Use apenas durante uma conferência no Gerenciador de Eventos. Deixe vazio para eventos normais.")}</details>
         <p className="nexo-tracking-help">Os eventos de entrada e de mudança de etapa são definidos em CRM → engrenagem do funil → evento Meta de cada etapa.</p>
+        {client && <FunnelPixelSettings clientId={client.id} />}
         </div>
         <div id="google-conversoes" className="nexo-tracking-group"><h3 className="nexo-settings-subheading">Google Ads · conversões</h3>
         <details className="nexo-advanced"><summary>Conversões do Google no site <ChevronDown size={15} /></summary><p>Esta tag mede conversões do site. Para ver investimento e campanhas, conecte o Google Ads em Plataforma e conexões e vincule a conta em Contas de anúncio.</p><div className="nexo-form-grid">{field("Tag do Google Ads (AW-…)", "googleAdsId")}{field("Rótulo da conversão do Google", "googleConvLabel")}</div></details>
