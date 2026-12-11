@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { getAgentConfigForConnection, getClientById } from "@/lib/clients";
 import { getLiveConnectionsForClient } from "@/lib/connection-metrics";
+import { getFunnels } from "@/lib/funnels";
+import { getFunnelForConnection } from "@/lib/lead-context";
 import { LeadRecipientsForm } from "./LeadRecipientsForm";
 
 export default async function ReceiveLeadsPage({ params }: { params: Promise<{ clientId: string }> }) {
@@ -11,11 +13,18 @@ export default async function ReceiveLeadsPage({ params }: { params: Promise<{ c
   const client = await getClientById(clientId);
   if (!client) redirect("/gestor");
 
-  const connections = (await getLiveConnectionsForClient(clientId)).map(connection => ({
-    id: connection.id,
-    type: connection.type,
-    label: [connection.phone || connection.id, connection.funnelName].filter(Boolean).join(" · "),
-    recipients: getAgentConfigForConnection(client, connection.id)?.leadRecipients ?? [],
+  const funnels = (await getFunnels()).filter(funnel => funnel.clientId === clientId);
+  const connections = await Promise.all((await getLiveConnectionsForClient(clientId)).map(async connection => {
+    const config = getAgentConfigForConnection(client, connection.id);
+    const own = await getFunnelForConnection(clientId, connection.id);
+    return {
+      id: connection.id,
+      type: connection.type,
+      label: [connection.phone || connection.id, connection.funnelName].filter(Boolean).join(" · "),
+      recipients: config?.leadRecipients ?? [],
+      funnelIds: config?.leadFunnelIds ?? [],
+      otherFunnels: funnels.filter(funnel => funnel.id !== own?.id).map(({ id, name }) => ({ id, name })),
+    };
   }));
 
   return (

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { getClientById, getAgentConfigForConnection, getAllAgentConfigs, upsertAgentConfigForConnection, type AgentConfig } from "@/lib/clients";
 import { withDataTransaction } from "@/lib/document-store";
+import { getFunnels } from "@/lib/funnels";
 import { getFunnelForConnection } from "@/lib/lead-context";
 import { cancelFollowUpsForConnection, cancelFollowUpsForPhone } from "@/lib/followups";
 import { sanitizeAgentPhoneList } from "@/lib/agent-phone-policy";
@@ -44,10 +45,17 @@ async function update(req: NextRequest, toggle: boolean) {
       const recipients = parseLeadRecipients(patch.leadRecipients, !officialMeta);
       if (!recipients || (recipients.length && !connId)) return NextResponse.json({ error: "Confira a conexão, os números com DDI e os grupos selecionados." }, { status: 400 });
       updated.leadRecipients = recipients;
-      if (Object.keys(patch).length === 1) {
-        await upsertAgentConfigForConnection(client, connId, updated);
-        return NextResponse.json({ ok: true });
-      }
+    }
+    if (!toggle && patch.leadFunnelIds !== undefined) {
+      const ids: unknown = patch.leadFunnelIds;
+      if (!connId || !Array.isArray(ids)) return NextResponse.json({ error: "Confira os funis marcados." }, { status: 400 });
+      updated.leadFunnelIds = (await getFunnels()).filter(item => item.clientId === client.id && ids.includes(item.id)).map(item => item.id);
+    }
+    // A tela "Receber leads" salva só os destinos, sem mexer nos follow-ups.
+    const keys = Object.keys(patch);
+    if (!toggle && keys.length && keys.every(key => key === "leadRecipients" || key === "leadFunnelIds")) {
+      await upsertAgentConfigForConnection(client, connId, updated);
+      return NextResponse.json({ ok: true });
     }
     const followUpError = validateFollowUpConfig(updated, officialMeta);
     if (followUpError) return NextResponse.json({ error: followUpError }, { status: 400 });

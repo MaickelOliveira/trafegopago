@@ -122,6 +122,31 @@ describe.skipIf(process.env.TEST_POSTGRES === "1")("entrada de formulários e en
     expect(send.mock.calls.map(call => call[0])).toEqual([group]);
   });
 
+  it("avisa também os leads de outro funil marcado, dizendo de qual funil veio", async () => {
+    storeFile("funnels", [
+      { id: "a", clientId: "a", columns: [{ id: "novo" }] },
+      { id: "a2", clientId: "a", name: "Site Dentistas", columns: [{ id: "novo" }] },
+      { id: "b", clientId: "b", columns: [{ id: "novo" }] },
+    ]);
+    const agent = await import("../../app/api/agent/route");
+    const url = "/api/agent?clientId=a&connId=wa-a";
+    const form = { nome: "Ana", telefone: "44999990021", funnelId: "a2" };
+    await site.POST(request("/?clientId=a", form));
+    await flush();
+    expect(send).not.toHaveBeenCalled();
+
+    expect((await agent.PUT(request(url, { leadFunnelIds: "a2" }))).status).toBe(400);
+    expect((await agent.PUT(request(url, { leadFunnelIds: ["a2", "b"] }))).status).toBe(200);
+    const saved = await (await agent.GET(request(url, {}))).json();
+    expect(saved.leadFunnelIds).toEqual(["a2"]); // funil de outro cliente não entra
+    expect(saved.leadRecipients).toHaveLength(3);
+
+    await site.POST(request("/?clientId=a", { ...form, telefone: "44999990022" }));
+    await flush();
+    expect(send.mock.calls.map(call => call[0]).sort()).toEqual([phone, group].sort());
+    expect(send.mock.calls[0][1]).toContain("*Funil:* Site Dentistas");
+  });
+
   it("encaminha ao número e ao grupo, sem usar os avisos ou outro cliente", async () => {
     const form = { nome: "Ana", whatsapp: "(44) 99999-0000", tamanho: "20 m", funnelId: "a" };
     const response = await site.POST(request("/?clientId=a", form));

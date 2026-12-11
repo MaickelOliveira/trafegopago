@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { after } from "next/server";
 import { getAllAgentConfigs, getClientById } from "./clients";
 import { readDocument, withDataTransaction, writeDocument } from "./document-store";
+import { getFunnelById } from "./funnels";
 import { getFunnelForConnection } from "./lead-context";
 import { leadChatNumber, leadFormMessage, splitLeadMessage, type LeadForm } from "./lead-form";
 import { getLeadByPhone, upsertLeadByPhone, type Lead } from "./leads";
@@ -50,8 +51,13 @@ export async function queueCrmLead(lead: Lead, input: LeadNotificationInput, onl
   for (const cfg of configs) {
     const connectionId = cfg.whatsappConnectionId!;
     const funnel = await getFunnelForConnection(clientId, connectionId);
-    if (funnel?.id !== funnelId) continue;
+    if (!funnel) continue;
+    const otherFunnel = funnel.id !== funnelId;
+    if (otherFunnel && !cfg.leadFunnelIds?.includes(funnelId)) continue;
     const official = funnel.connections?.some(c => c.id === connectionId && c.type === "meta");
+    // Lead de outro funil marcado: o nome dele no topo diz de onde veio.
+    const funnelName = otherFunnel ? (await getFunnelById(funnelId))?.name : undefined;
+    const text = funnelName ? message.replace("\n\n", `\n*Funil:* ${funnelName}\n\n`) : message;
     for (const recipient of cfg.leadRecipients ?? []) {
       const to = normalizeRecipient(recipient.type, recipient.value);
       if (!to || (official && recipient.type === "group")) continue;
@@ -65,7 +71,7 @@ export async function queueCrmLead(lead: Lead, input: LeadNotificationInput, onl
       jobs[id] = {
         formSubmission: true, contact: contactKey(clientId, funnelId, phone, to), pixel, created: now,
         clientId, funnelId, connectionId, to, name: form.name, phone,
-        parts: splitLeadMessage(message, official && cfg.metaSummaryTemplateName ? 650 : 3600), index: 0,
+        parts: splitLeadMessage(text, official && cfg.metaSummaryTemplateName ? 650 : 3600), index: 0,
         due: pixel ? now + 15_000 : now, deadline: now + day, retention: input.submissionId ? 7 * day : 3 * minute, attempts: 0,
       };
       changed.push(id);
@@ -103,7 +109,9 @@ async function sendPart(job: Delivery): Promise<"sent" | "retry" | "cancel"> {
   if (!cfg?.leadRecipients?.some(r => normalizeRecipient(r.type, r.value) === job.to)) return "cancel";
   const funnel = await getFunnelForConnection(job.clientId, job.connectionId);
   if (!funnel) return "cancel";
-  if (job.funnelId ? job.funnelId !== funnel.id : job.contact !== contactKey(job.clientId, funnel.id, job.phone, job.to)) return "cancel";
+  if (job.funnelId
+    ? job.funnelId !== funnel.id && !cfg.leadFunnelIds?.includes(job.funnelId)
+    : job.contact !== contactKey(job.clientId, funnel.id, job.phone, job.to)) return "cancel";
   const part = job.parts[job.index];
   if (await sendMessage(job.to, part, job.clientId, job.connectionId, "recipient")) return "sent";
   const meta = funnel.connections?.find(c => c.id === job.connectionId && c.type === "meta");

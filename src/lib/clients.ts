@@ -56,6 +56,7 @@ export type AgentConfig = {
   summaryPhone?: string;         // Legado — use avisos[] para novos destinatários
   avisos?: AvisoRecipient[];     // Destinatários de avisos (números e grupos WhatsApp)
   leadRecipients?: AvisoRecipient[]; // Recebe os formulários deste cliente
+  leadFunnelIds?: string[];      // Outros funis cujos formulários também vão para leadRecipients
   metaSummaryTemplateName?: string; // Template Meta aprovado para avisos via API oficial (ex: "aviso2")
   followUps: FollowUpStep[];     // Sequência de follow-ups configurados
   followUpContext?: string;      // Contexto curto do negócio para a IA decidir se envia follow-up (ex: "atendimento comercial, filtrar fornecedores")
