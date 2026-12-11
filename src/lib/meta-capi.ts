@@ -30,6 +30,10 @@ export async function sendCapiEvent(opts: {
   fbclickTimeMs?: number;   // Momento real do clique no anúncio (ms) — compõe o fbc
   value?: number;
   currency?: string;
+  /** Dados de contato que já chegam em hash (do navegador). Não substituem os calculados aqui. */
+  hashed?: Record<string, string>;
+  /** Detalhes do evento (ex.: a opção que a pessoa escolheu). */
+  customData?: Record<string, string>;
 }): Promise<string> {
   // Usa token de conversão do cliente se disponível, senão o token global
   const token = opts.capiToken || (await getConfig()).metaToken;
@@ -73,6 +77,7 @@ export async function sendCapiEvent(opts: {
   if (opts.fbp) userData.fbp = opts.fbp;
   if (opts.clientIp) userData.client_ip_address = opts.clientIp;
   if (opts.clientUserAgent) userData.client_user_agent = opts.clientUserAgent;
+  for (const [key, value] of Object.entries(opts.hashed ?? {})) userData[key] ??= value;
 
   const eventData: Record<string, unknown> = {
     event_name: opts.eventName,
@@ -85,8 +90,8 @@ export async function sendCapiEvent(opts: {
   const eventId = opts.eventId || (opts.externalId ? `${opts.eventName}_${opts.externalId}` : undefined);
   if (eventId) eventData.event_id = eventId;
   if (opts.eventSourceUrl) eventData.event_source_url = opts.eventSourceUrl;
-  if (opts.value != null) {
-    eventData.custom_data = { currency: opts.currency ?? "BRL", value: opts.value };
+  if (opts.value != null || opts.customData) {
+    eventData.custom_data = { ...opts.customData, ...(opts.value != null && { currency: opts.currency ?? "BRL", value: opts.value }) };
   }
 
   const payload: { data: unknown[]; access_token: string; test_event_code?: string } = {

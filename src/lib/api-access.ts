@@ -21,7 +21,8 @@ const publicPaths = [
   /^\/api\/auth\/(login|logout)$/,
   /^\/api\/(briefing)\/[^/]+$/,
   /^\/api\/conectar-evolution\/[^/]+(?:\/(?:connect|status))?$/,
-  /^\/api\/wh\/[^/]+$/,
+  // Formulário do site (/api/wh/{id}) e eventos de navegação da mesma página (/evento).
+  /^\/api\/wh\/[^/]+(?:\/evento)?$/,
   /^\/api\/pixel(?:\/[^/]+)?$/,
   /^\/api\/wa-redirect$/,
   /^\/api\/crm\/webhook\/form$/,
